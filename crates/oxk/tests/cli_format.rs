@@ -99,3 +99,41 @@ fn cargo_cli_applies_editorconfig_sorting_and_embedded_options() {
     assert!(code.find("import a") < code.find("import z"), "{code}");
     assert!(code.contains("a{color:red}"), "{code}");
 }
+
+#[test]
+fn cargo_cli_maps_formatter_flags_to_arkts_options() {
+    let temp = TempDir::new();
+    let path = temp.path().join("input.ets");
+    fs::write(&path, "const text = \"hello\";\nconst f = (x) => x + 1;\n").unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_oxk"))
+        .current_dir(temp.path())
+        .args([
+            "format",
+            "--quote-style",
+            "single",
+            "--semicolons",
+            "as-needed",
+            "--arrow-parentheses",
+            "as-needed",
+            "--line-ending",
+            "crlf",
+            "--attribute-position",
+            "auto",
+            "--bracket-same-line",
+            "false",
+            "--expand",
+            "auto",
+            "--trailing-commas",
+            "es5",
+            "--experimental-operator-position",
+            "end",
+            "input.ets",
+        ])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        fs::read_to_string(path).unwrap(),
+        "const text = 'hello'\r\nconst f = x => x + 1\r\n"
+    );
+}

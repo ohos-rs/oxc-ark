@@ -45,12 +45,19 @@ impl DiagnosticReporter for UnixReporter {
 
     fn render_error(&mut self, error: Error) -> Option<String> {
         self.total += 1;
-        Some(format_unix(&error))
+        Some(format_unix(Info::new(&error)))
+    }
+
+    fn render_errors(&mut self, errors: Vec<Error>, emit: &mut dyn FnMut(&str)) {
+        self.total += errors.len();
+        for info in Info::from_diagnostics(&errors) {
+            emit(&format_unix(info));
+        }
     }
 }
 
 /// <https://github.com/fregante/eslint-formatters/tree/ae1fd9748596447d1fd09625c33d9e7ba9a3d06d/packages/eslint-formatter-unix>
-fn format_unix(diagnostic: &Error) -> String {
+fn format_unix(info: Info) -> String {
     let Info {
         start,
         end: _,
@@ -58,15 +65,14 @@ fn format_unix(diagnostic: &Error) -> String {
         message,
         severity,
         rule_id,
-    } = Info::new(diagnostic);
+    } = info;
     let severity = match severity {
         Severity::Error => "Error",
         _ => "Warning",
     };
-    let rule_id = rule_id.map_or_else(
-        || Cow::Borrowed(""),
-        |rule_id| Cow::Owned(format!("/{rule_id}")),
-    );
+    let rule_id = rule_id.map_or(Cow::Borrowed(""), |rule_id| {
+        Cow::Owned(format!("/{rule_id}"))
+    });
     format!(
         "{filename}:{}:{}: {message} [{severity}{rule_id}]\n",
         start.line, start.column

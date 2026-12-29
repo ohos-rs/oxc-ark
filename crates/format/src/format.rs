@@ -10,7 +10,9 @@ use oxc_ast::ast::{
 use oxc_diagnostics::OxcDiagnostic;
 use oxc_formatter::{JsFormatOptions as FormatOptions, format as format_js};
 use oxc_formatter_core::spec::normalize_string;
-use oxc_formatter_json::{JsonFormatOptions, JsonVariant, QuoteProps, format as format_json};
+use oxc_formatter_json::{
+    JsonFormatOptions, JsonVariant, QuoteProperties, QuoteStyle, format as format_json,
+};
 use oxc_parser::{ParseOptions, Parser};
 use oxc_span::SourceType;
 use serde_json::Value;
@@ -33,7 +35,7 @@ impl SourceFormatter {
     pub fn new(num_of_threads: usize) -> Self {
         Self {
             allocator_pool: AllocatorPool::new(num_of_threads),
-            upstream: crate::core::format::SourceFormatter::new(num_of_threads),
+            upstream: crate::core::format::SourceFormatter::new(),
             #[cfg(feature = "napi")]
             external_formatter: None,
         }
@@ -62,11 +64,16 @@ impl SourceFormatter {
         resolved_options: ResolvedOptions,
     ) -> FormatResult {
         if let ResolvedOptions::Upstream(plan) = resolved_options {
-            return match self.upstream.format(source_text, plan) {
-                crate::core::format::FormatResult::Success { is_changed, code } => {
-                    FormatResult::Success { is_changed, code }
+            let allocator = self.allocator_pool.get();
+            let source =
+                oxc_formatter::Source::from_str(source_text, SourceType::default(), &allocator);
+            return match self.upstream.format(source, plan) {
+                crate::core::format::FormatResult::Success {
+                    is_changed, code, ..
+                } => FormatResult::Success { is_changed, code },
+                crate::core::format::FormatResult::Error { diagnostics, .. } => {
+                    FormatResult::Error(diagnostics)
                 }
-                crate::core::format::FormatResult::Error(errors) => FormatResult::Error(errors),
             };
         }
         let (result, insert_final_newline) = match (entry, resolved_options) {
@@ -171,7 +178,8 @@ impl SourceFormatter {
         let allocator = self.allocator_pool.get();
 
         let _ = external_options;
-        let formatted = format_js(&allocator, source_text, source_type, format_options)?;
+        let source = oxc_formatter::Source::from_str(source_text, source_type, &allocator);
+        let formatted = format_js(source, format_options).result?;
 
         let code = formatted.print().map_err(|err| {
             OxcDiagnostic::error(format!(
@@ -227,8 +235,8 @@ struct FormattedJson5Key {
 
 pub(crate) fn should_preserve_json5_key_quote_style(options: JsonFormatOptions) -> bool {
     options.variant == JsonVariant::Json5
-        && matches!(options.quote_props, QuoteProps::Preserve)
-        && options.single_quote.value()
+        && matches!(options.quote_properties, QuoteProperties::Preserve)
+        && matches!(options.quote_style, QuoteStyle::Single)
 }
 
 pub(crate) fn restore_json5_double_quoted_keys(source_text: &str, code: &mut String) {
@@ -351,7 +359,7 @@ fn collect_source_key_quotes_from_object(
             continue;
         };
 
-        if let PropertyKey::StringLiteral(lit) = &property.key
+        if let PropertyKey::StaticStringLiteral(lit) = &property.key
             && let Some(quote) = string_literal_quote(lit)
         {
             keys.push(Json5KeyQuote {
@@ -406,7 +414,7 @@ fn collect_formatted_keys_from_object(
             continue;
         };
 
-        if let PropertyKey::StringLiteral(lit) = &property.key
+        if let PropertyKey::StaticStringLiteral(lit) = &property.key
             && let Some((quote, raw_inner)) = string_literal_quote_and_inner(lit)
         {
             keys.push(FormattedJson5Key {
@@ -511,7 +519,7 @@ mod tests {
     use super::*;
 
     use oxc_formatter_core::{IndentStyle, LineEnding};
-    use oxc_formatter_json::{JsonFormatOptions, JsonVariant, QuoteProps, SingleQuote};
+    use oxc_formatter_json::{JsonFormatOptions, JsonVariant, QuoteProperties, QuoteStyle};
 
     fn format_json_source(source: &str, options: JsonFormatOptions) -> String {
         SourceFormatter::new(1)
@@ -597,7 +605,7 @@ mod tests {
 }"#,
             JsonFormatOptions {
                 variant: JsonVariant::Json5,
-                single_quote: SingleQuote::from(true),
+                quote_style: QuoteStyle::Single,
                 ..JsonFormatOptions::default()
             },
         );
@@ -653,8 +661,8 @@ mod tests {
 }"#,
             JsonFormatOptions {
                 variant: JsonVariant::Json5,
-                single_quote: SingleQuote::from(true),
-                quote_props: QuoteProps::Preserve,
+                quote_style: QuoteStyle::Single,
+                quote_properties: QuoteProperties::Preserve,
                 ..JsonFormatOptions::default()
             },
         );

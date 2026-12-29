@@ -139,6 +139,7 @@ pub enum ImportNameKind {
   Name,
   NamespaceObject,
   Default,
+  Source,
 }
 
 #[napi(object, use_nullable = true)]
@@ -155,6 +156,7 @@ pub enum ExportImportNameKind {
   All,
   AllButDefault,
   None,
+  Source,
 }
 
 #[napi(object, use_nullable = true)]
@@ -238,12 +240,13 @@ fn parse_with_return(filename: &str, source_text: &str, options: &ParserOptions)
   let ret = Parser::new(&allocator, source_text, source_type)
     .with_options(ParseOptions {
       preserve_parens: options.preserve_parens.unwrap_or(true),
+      build_module_record: true,
       ..ParseOptions::default()
     })
     .parse();
 
   let mut program = ret.program;
-  let mut module_record = ret.module_record;
+  let mut module_record = ret.module_record.expect("build_module_record is enabled");
   let mut diagnostics = ret.diagnostics;
 
   if options.show_semantic_errors == Some(true) {
@@ -426,6 +429,12 @@ impl From<&module_record::ImportEntry<'_>> for StaticImportEntry {
 impl From<&module_record::ImportImportName<'_>> for ImportName {
   fn from(entry: &module_record::ImportImportName<'_>) -> Self {
     let (kind, name, start, end) = match entry {
+      module_record::ImportImportName::Source(span) => (
+        ImportNameKind::Source,
+        None,
+        Some(span.start),
+        Some(span.end),
+      ),
       module_record::ImportImportName::Name(name_span) => (
         ImportNameKind::Name,
         Some(name_span.name.to_string()),
@@ -464,6 +473,12 @@ impl From<&module_record::NameSpan<'_>> for ValueSpan {
 impl From<&module_record::ExportImportName<'_>> for ExportImportName {
   fn from(entry: &module_record::ExportImportName<'_>) -> Self {
     let (kind, name, start, end) = match entry {
+      module_record::ExportImportName::Source(span) => (
+        ExportImportNameKind::Source,
+        None,
+        Some(span.start),
+        Some(span.end),
+      ),
       module_record::ExportImportName::Name(name_span) => (
         ExportImportNameKind::Name,
         Some(name_span.name.to_string()),

@@ -38,11 +38,17 @@ impl DiagnosticReporter for GithubReporter {
     }
 
     fn render_error(&mut self, error: Error) -> Option<String> {
-        Some(format_github(&error))
+        Some(format_github(&error, Info::new(&error)))
+    }
+
+    fn render_errors(&mut self, errors: Vec<Error>, emit: &mut dyn FnMut(&str)) {
+        for (error, info) in errors.iter().zip(Info::from_diagnostics(&errors)) {
+            emit(&format_github(error, info));
+        }
     }
 }
 
-fn format_github(diagnostic: &Error) -> String {
+fn format_github(diagnostic: &Error, info: Info) -> String {
     let Info {
         start,
         end,
@@ -50,7 +56,7 @@ fn format_github(diagnostic: &Error) -> String {
         message,
         severity,
         rule_id,
-    } = Info::new(diagnostic);
+    } = info;
     let severity = match severity {
         Severity::Error => "error",
         Severity::Warning | Severity::Advice => "warning",

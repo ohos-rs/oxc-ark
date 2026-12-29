@@ -65,6 +65,7 @@ pub(crate) fn format_native_fence(
         let session = FormatSession::with_services(
             &allocator,
             InputKind::Fragment,
+            // Not under `off`: the string embedder is installed only where embedded languages format
             SessionServices {
                 dispatcher: Some(Arc::clone(fence_dispatcher)),
                 tailwind_sorter: sort_tailwind.cloned(),
@@ -84,6 +85,8 @@ pub(crate) fn format_native_fence(
                     text: code,
                     input_kind: InputKind::Fragment,
                     parent_context: Some(&XxxInJsdocFence),
+                    preformatted: None,
+                    host_language: false,
                 },
                 printer_options,
             )?

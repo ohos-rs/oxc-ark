@@ -37,9 +37,9 @@ impl DiagnosticReporter for JUnitReporter {
 }
 
 fn format_junit(diagnostics: &[Error]) -> String {
-    // `Info::new` scans the source to resolve the span, so build it exactly once per
+    // `Info` scans the source to resolve the span, so build it exactly once per
     // diagnostic and group by index rather than re-deriving it inside the render loop.
-    let infos: Vec<Info> = diagnostics.iter().map(Info::new).collect();
+    let infos: Vec<Info> = Info::from_diagnostics(diagnostics).collect();
 
     let mut grouped: FxHashMap<&str, Vec<usize>> = FxHashMap::default();
     for (index, info) in infos.iter().enumerate() {
@@ -69,7 +69,7 @@ fn format_junit(diagnostics: &[Error]) -> String {
                 rule_id,
                 ..
             } = &infos[index];
-            let rule = rule_id.as_deref().unwrap_or("");
+            let rule = xml_escape(rule_id.as_deref().unwrap_or(""));
 
             let severity = if diagnostics[index].severity() == Some(Severity::Error) {
                 total_errors += 1;
@@ -92,9 +92,10 @@ fn format_junit(diagnostics: &[Error]) -> String {
         if suite_index > 0 {
             test_suites.push('\n');
         }
+        let escaped_filename = xml_escape(filename);
         let _ = write!(
             test_suites,
-            "    <testsuite name=\"{filename}\" tests=\"{}\" disabled=\"0\" errors=\"{error}\" failures=\"{warning}\">{test_cases}\n    </testsuite>",
+            "    <testsuite name=\"{escaped_filename}\" tests=\"{}\" disabled=\"0\" errors=\"{error}\" failures=\"{warning}\">{test_cases}\n    </testsuite>",
             indices.len(),
         );
     }

@@ -113,7 +113,7 @@ impl Walk {
             }
         }
 
-        if !options.no_ignore {
+        if !options.no_ignore.cli {
             inner.add_custom_ignore_filename(&options.ignore_path);
 
             if let Some(override_builder) = override_builder {
@@ -121,9 +121,10 @@ impl Walk {
             }
         }
 
-        let has_vcs_boundary = all_paths_have_vcs_boundary(paths, cwd);
+        let respect_gitignore = !options.no_ignore.vcs;
+        let has_vcs_boundary = respect_gitignore && all_paths_have_vcs_boundary(paths, cwd);
 
-        let inner = configure_walk_builder(&mut inner, has_vcs_boundary)
+        let inner = configure_walk_builder(&mut inner, has_vcs_boundary, respect_gitignore)
             .follow_links(true)
             .threads(rayon::current_num_threads())
             .build_parallel();
@@ -179,14 +180,15 @@ impl Walk {
 fn configure_walk_builder(
     builder: &mut ignore::WalkBuilder,
     has_vcs_boundary: bool,
+    respect_gitignore: bool,
 ) -> &mut ignore::WalkBuilder {
     builder
         .hidden(false)
         .ignore(false)
         .git_global(false)
-        .git_ignore(true)
+        .git_ignore(respect_gitignore)
         .parents(true)
-        .git_exclude(true)
+        .git_exclude(respect_gitignore)
         .require_git(has_vcs_boundary)
 }
 
@@ -280,7 +282,7 @@ mod tests {
         IgnoreOptions {
             ignore_path: OsString::from(".eslintignore"),
             ignore_pattern: vec![],
-            no_ignore: false,
+            no_ignore: oxlint::cli::NoIgnoreKinds::NONE,
         }
     }
 

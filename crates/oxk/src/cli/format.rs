@@ -1,4 +1,5 @@
 use bpaf::{Parser, construct, long, positional};
+use format::core::oxfmtrc::{ArrowParensConfig, ObjectWrapConfig};
 use std::{path::PathBuf, str::FromStr};
 
 fn parse_quote_style(value: String) -> Result<oxc_formatter::QuoteStyle, String> {
@@ -84,7 +85,7 @@ pub fn cli_format() -> impl Parser<crate::Options> {
     let line_ending = long("line-ending")
         .argument::<String>("ENDING")
         .help("The type of line ending. Values: lf, crlf, cr")
-        .parse(|s| oxc_formatter_core::LineEnding::from_str(&s))
+        .parse(|s| serde_json::from_value(serde_json::Value::String(s)))
         .optional();
 
     let line_width = long("line-width")
@@ -114,19 +115,27 @@ pub fn cli_format() -> impl Parser<crate::Options> {
     let trailing_commas = long("trailing-commas")
         .argument::<String>("VALUE")
         .help("Print trailing commas. Values: all, es5, none")
-        .parse(|s| oxc_formatter::TrailingCommas::from_str(&s))
+        .parse(|s| serde_json::from_value(serde_json::Value::String(s)))
         .optional();
 
     let semicolons = long("semicolons")
         .argument::<String>("VALUE")
         .help("Print semicolons. Values: always, as-needed")
-        .parse(|s| oxc_formatter::Semicolons::from_str(&s))
+        .parse(|s| match s.as_str() {
+            "always" => Ok(true),
+            "as-needed" => Ok(false),
+            _ => Err("Expected always or as-needed"),
+        })
         .optional();
 
     let arrow_parentheses = long("arrow-parentheses")
         .argument::<String>("VALUE")
         .help("Add parentheses to arrow functions. Values: always, as-needed")
-        .parse(|s| oxc_formatter::ArrowParentheses::from_str(&s))
+        .parse(|s| match s.as_str() {
+            "always" => Ok(ArrowParensConfig::Always),
+            "as-needed" => Ok(ArrowParensConfig::Avoid),
+            _ => Err("Expected always or as-needed"),
+        })
         .optional();
 
     let bracket_spacing = long("bracket-spacing")
@@ -138,25 +147,33 @@ pub fn cli_format() -> impl Parser<crate::Options> {
     let bracket_same_line = long("bracket-same-line")
         .argument::<String>("VALUE")
         .help("Hug closing bracket of multiline HTML/JSX tags. Values: true, false")
-        .parse(|s| oxc_formatter::BracketSameLine::from_str(&s))
+        .parse(|s| bool::from_str(&s))
         .optional();
 
     let attribute_position = long("attribute-position")
         .argument::<String>("VALUE")
         .help("Attribute position style. Values: auto, multiline")
-        .parse(|s| oxc_formatter::AttributePosition::from_str(&s))
+        .parse(|s| match s.as_str() {
+            "auto" => Ok(false),
+            "multiline" => Ok(true),
+            _ => Err("Expected auto or multiline"),
+        })
         .optional();
 
     let expand = long("expand")
         .argument::<String>("VALUE")
         .help("Expand object and array literals. Values: auto, always, never")
-        .parse(|s| oxc_formatter::Expand::from_str(&s))
+        .parse(|s| match s.as_str() {
+            "auto" => Ok(ObjectWrapConfig::Preserve),
+            "always" | "never" => Ok(ObjectWrapConfig::Collapse),
+            _ => Err("Expected auto, always or never"),
+        })
         .optional();
 
     let experimental_operator_position = long("experimental-operator-position")
         .argument::<String>("VALUE")
         .help("Operator position in binary expressions. Values: start, end")
-        .parse(|s| oxc_formatter::OperatorPosition::from_str(&s))
+        .parse(|s| serde_json::from_value(serde_json::Value::String(s)))
         .optional();
 
     let experimental_ternaries = long("experimental-ternaries")

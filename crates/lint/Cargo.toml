@@ -19,10 +19,10 @@ oxc_allocator = { workspace = true }
 oxc_ast = { workspace = true }
 oxc_ast_visit = { workspace = true, features = ["serialize"] }
 oxc_config = { workspace = true }
-oxc_data_structures = { workspace = true, features = ["rope"] }
 oxc_diagnostics = { workspace = true }
 oxc_language_server = { workspace = true }
 oxc_linter = { workspace = true }
+oxc_napi = { workspace = true, features = ["raw_transfer"], optional = true }
 oxc_parser = { workspace = true }
 oxc_span = { workspace = true }
 oxc_str = { workspace = true }
@@ -38,6 +38,6 @@ tracing = { workspace = true }
 
 [features]
 default = []
-napi = ["dep:napi"]
+napi = ["dep:napi", "dep:oxc_napi"]
 testing = ["oxc_linter/force_test_reporter"]
 ruledocs = ["oxc_linter/ruledocs"]

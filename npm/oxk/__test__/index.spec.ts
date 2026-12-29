@@ -62,3 +62,13 @@ test('parse static ETS metadata', async (t) => {
   t.true(result.program.body[2].final)
   t.true(result.program.body[3].native)
 })
+
+test('source imports and re-exports retain the binding span in UTF-16', async (t) => {
+  const source = '/*🍃*/ import source wasmModule from "./lib.wasm"; export { wasmModule };'
+  const result = await parse('module.js', source)
+  t.deepEqual(result.errors, [])
+  const start = source.indexOf('wasmModule')
+  const expected = { kind: 'Source', name: null, start, end: start + 'wasmModule'.length }
+  t.deepEqual(result.module.staticImports[0].entries[0].importName, expected)
+  t.deepEqual(result.module.staticExports[0].entries[0].importName, expected)
+})

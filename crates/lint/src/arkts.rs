@@ -1983,17 +1983,15 @@ impl<'a> Visit<'a> for ArktsVisitor<'_> {
         walk::walk_spread_element(self, it);
     }
 
-    fn visit_object_property(&mut self, it: &ObjectProperty<'a>) {
+    fn visit_object_property_kind(&mut self, it: &ObjectPropertyKind<'a>) {
         if let Some(active) = self.active.identifiers_as_prop_names
-            && !it.computed
-            && matches!(
-                it.key,
-                PropertyKey::StringLiteral(_) | PropertyKey::NumericLiteral(_)
-            )
+            && let Some(
+                key @ (PropertyKey::StaticStringLiteral(_) | PropertyKey::StaticNumericLiteral(_)),
+            ) = it.key()
         {
-            self.report(active, it.key.span());
+            self.report(active, key.span());
         }
-        walk::walk_object_property(self, it);
+        walk::walk_object_property_kind(self, it);
     }
 
     fn visit_computed_member_expression(&mut self, it: &ComputedMemberExpression<'a>) {

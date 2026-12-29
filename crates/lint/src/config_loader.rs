@@ -93,7 +93,7 @@ pub fn discover_configs_in_ancestors<P: AsRef<Path>>(
             if !inserted {
                 break;
             }
-            match discovery.find_unique_config_by_readdir(dir) {
+            match discovery.find_unique_config(dir) {
                 Ok(Some(config)) => {
                     if config.path() == base_config_path {
                         base_config_found = true;
@@ -529,7 +529,7 @@ impl<'a> ConfigLoader<'a> {
     /// Returns `Ok(Some(config))` if found, `Ok(None)` if not found, or `Err` on error.
     fn try_load_config_from_dir(&self, dir: &Path) -> Result<Option<Oxlintrc>, OxcDiagnostic> {
         let config_file = config_discovery()
-            .find_unique_config_by_readdir(dir)
+            .find_unique_config(dir)
             .map_err(OxcDiagnostic::from)?;
 
         match config_file {
@@ -554,7 +554,7 @@ impl<'a> ConfigLoader<'a> {
         dir: &Path,
     ) -> Result<Option<(Oxlintrc, ArktsLintConfig)>, OxcDiagnostic> {
         let config_file = config_discovery()
-            .find_unique_config_by_readdir(dir)
+            .find_unique_config(dir)
             .map_err(OxcDiagnostic::from)?;
 
         match config_file {

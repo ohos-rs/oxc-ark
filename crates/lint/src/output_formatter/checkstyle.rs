@@ -41,9 +41,8 @@ impl DiagnosticReporter for CheckstyleReporter {
 }
 
 fn format_checkstyle(diagnostics: &[Error]) -> String {
-    let infos = diagnostics.iter().map(Info::new).collect::<Vec<_>>();
     let mut grouped: FxHashMap<String, Vec<Info>> = FxHashMap::default();
-    for info in infos {
+    for info in Info::from_diagnostics(diagnostics) {
         grouped.entry(info.filename.clone()).or_default().push(info);
     }
     let messages = grouped.into_values().map(|infos| {
@@ -61,7 +60,7 @@ fn format_checkstyle(diagnostics: &[Error]) -> String {
                  acc.push_str(&line);
                  acc
              });
-         let filename = &infos[0].filename;
+         let filename = xml_escape(&infos[0].filename);
          format!(r#"<file name="{filename}">{messages}</file>"#)
      }).collect::<Vec<_>>().join(" ");
     format!(

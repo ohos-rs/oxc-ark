@@ -67,10 +67,8 @@ impl StylishReporter {
         let mut total_errors = 0;
         let mut total_warnings = 0;
 
-        let mut entries: Vec<(Info, &Error)> = self
-            .diagnostics
-            .iter()
-            .map(|diagnostic| (Info::new(diagnostic), diagnostic))
+        let mut entries: Vec<(Info, &Error)> = Info::from_diagnostics(&self.diagnostics)
+            .zip(&self.diagnostics)
             .collect();
 
         entries.sort_by_key(|(info, _)| info.start.line);

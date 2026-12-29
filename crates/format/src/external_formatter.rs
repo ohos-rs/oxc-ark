@@ -163,10 +163,8 @@ impl ExternalFormatter {
             }),
             sort_tailwindcss_classes: Arc::new(move |options, classes| {
                 let source = serde_json::to_string(&classes).unwrap();
-                tailwind(options, "__oxkTailwind", &source)
-                    .ok()
-                    .and_then(|json| serde_json::from_str(&json).ok())
-                    .unwrap_or(classes)
+                let json = tailwind(options, "__oxkTailwind", &source)?;
+                serde_json::from_str(&json).map_err(|err| err.to_string())
             }),
         }
     }

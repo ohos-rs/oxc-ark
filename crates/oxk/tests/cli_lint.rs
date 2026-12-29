@@ -592,3 +592,62 @@ fn cargo_cli_lint_static_ets_requires_explicit_language() {
         String::from_utf8_lossy(&explicit.stderr)
     );
 }
+
+#[test]
+fn arkts_property_names_include_static_methods_but_skip_computed_keys() {
+    let temp = TempDir::new();
+    fs::write(
+        temp.path().join(".oxlintrc.json"),
+        r#"{"plugins":["arkts"],"rules":{"no-unused-vars":"off","arkts/identifiers-as-prop-names":"error"}}"#,
+    ).unwrap();
+    let source = "const x = { 'label': 1, 'run'() {}, 3: true, ['dynamic']: 4, plain: false }";
+    fs::write(temp.path().join("input.ets"), source).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_oxk"))
+        .current_dir(temp.path())
+        .args(["lint", "input.ets", "--threads", "1", "--format", "json"])
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let report = lint_json(&output);
+    let mut keys = report["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|d| d["code"] == "arkts(identifiers-as-prop-names)")
+        .map(|d| {
+            let label = &d["labels"][0]["span"];
+            let start = label["offset"].as_u64().unwrap() as usize;
+            let len = label["length"].as_u64().unwrap() as usize;
+            &source[start..start + len]
+        })
+        .collect::<Vec<_>>();
+    keys.sort_unstable();
+    assert_eq!(keys, ["'label'", "'run'", "3"]);
+}
+
+#[test]
+fn scoped_no_ignore_flags_select_independent_ets_sources() {
+    let temp = TempDir::new();
+    fs::write(temp.path().join(".gitignore"), "vcs.ets\n").unwrap();
+    fs::write(temp.path().join(".eslintignore"), "cli.ets\n").unwrap();
+    fs::write(
+        temp.path().join(".oxlintrc.json"),
+        r#"{"ignorePatterns":["config.ets"]}"#,
+    )
+    .unwrap();
+    for kind in ["vcs", "cli", "config"] {
+        fs::write(temp.path().join(format!("{kind}.ets")), "const n = 1").unwrap();
+    }
+    for kind in ["vcs", "cli", "config"] {
+        let output = Command::new(env!("CARGO_BIN_EXE_oxk"))
+            .current_dir(temp.path())
+            .args(["lint", &format!("--no-ignore={kind}"), "--debug=files", "."])
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        assert_eq!(
+            String::from_utf8(output.stdout).unwrap().trim(),
+            format!("{kind}.ets")
+        );
+    }
+}

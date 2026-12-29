@@ -73,15 +73,15 @@ pub fn run(
         InputKind::VirtualDocument,
         services,
     );
+    let source = oxc_formatter::Source::from_str(source_text, source_type, &allocator);
     #[cfg(not(target_family = "wasm"))]
     let formatted = tokio::task::block_in_place(|| {
-        oxc_formatter::format_with_session(&session, source_text, source_type, format_options)
+        oxc_formatter::format_with_session(&session, source, format_options).result
     });
     // WASI has no Tokio runtime, so `block_in_place` is unavailable. The NAPI
     // entry point is synchronous on wasm and can call the formatter directly.
     #[cfg(target_family = "wasm")]
-    let formatted =
-        oxc_formatter::format_with_session(&session, source_text, source_type, format_options);
+    let formatted = oxc_formatter::format_with_session(&session, source, format_options).result;
     let formatted = match formatted {
         Ok(formatted) => formatted,
         Err(err) => {
@@ -93,12 +93,12 @@ pub fn run(
     // NOTE: Why the IR is converted to a Doc instead of split into lines:
     // a newline in a string (a `TemplateLiteral`) must stay a `literalline`, which an `indent()` around it does not affect,
     // while a `hardline` (normal code) does: Prettier indents a `<script>` with `svelteIndentScriptAndStyle`.
-    let (elements, sorted_tailwind_classes) = formatted
-        .into_final_document()
-        .into_elements_and_tailwind_classes();
-    let doc_json =
-        to_prettier_doc::format_elements_to_prettier_doc(elements, &sorted_tailwind_classes)
-            .expect("Formatter IR to Prettier Doc conversion should not fail");
+    let document = formatted.document();
+    let doc_json = to_prettier_doc::format_elements_to_prettier_doc(
+        document.elements(),
+        document.sorted_tailwind_classes(),
+    )
+    .expect("Formatter IR to Prettier Doc conversion should not fail");
 
     Some(serde_json::to_string(&doc_json).expect("Doc JSON serialization should not fail"))
 }
