@@ -110,10 +110,11 @@ pnpm build --target wasm32-wasip1-threads
 pnpm run test:wasi
 ```
 
-`test:wasi` forces `NAPI_RS_FORCE_WASI=1` and verifies the generated WASI
-binding can load and execute `parse` and `format`. Linting is intentionally not
-available from the WASI build because the oxlint runner and JavaScript plugin
-runtime are native-only; use the native npm package or cargo CLI for linting.
+`test:wasi` sets `NAPI_RS_FORCE_WASI=error` so a missing or invalid WASI binding
+fails the test even when a native binary is available. It checks parsing and
+formatting, including the default ArkTS 1.1 grammar and explicit `ets-static`
+mode. Use the native npm package or Cargo CLI for linting because the oxlint
+runner and JavaScript plugin runtime are native-only.
 
 ## Local Development
 

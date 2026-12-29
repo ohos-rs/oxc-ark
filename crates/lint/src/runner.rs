@@ -157,7 +157,7 @@ impl OxkLintRunner {
 
         let mut override_builder = None;
 
-        if !ignore_options.no_ignore {
+        if !ignore_options.no_ignore.cli {
             let mut builder = OverrideBuilder::new(&self.cwd);
 
             if !ignore_options.ignore_pattern.is_empty() {
@@ -217,12 +217,11 @@ impl OxkLintRunner {
             paths.push(self.cwd.clone());
         }
 
-        // The walker never filters gitignored walk roots (including roots inside a gitignored directory).
-        // NOTE: Applied regardless of `--no-ignore`.
-        // Currently it only disables Oxlint's own ignore sources (`.eslintignore`, `--ignore-path`, `--ignore-pattern`),
-        // not git's. (Aligns with during walk filtering behavior)
-        let mut gitignore_checker = GitignoreChecker::new();
-        paths.retain(|p| !gitignore_checker.is_gitignored_walk_root(p, &self.cwd));
+        // Walk roots bypass the walker's filters. Apply the same VCS setting here.
+        if !ignore_options.no_ignore.vcs {
+            let mut gitignore_checker = GitignoreChecker::new();
+            paths.retain(|p| !gitignore_checker.is_gitignored_walk_root(p, &self.cwd));
+        }
 
         // If explicit paths were provided but all have been filtered,
         // or the default cwd target is gitignored, return early.
@@ -377,18 +376,18 @@ impl OxkLintRunner {
             return crate::mode::run_rules(&lint_config, &output_formatter, stdout);
         }
 
-        let ignore_matcher = LintIgnoreMatcher::new(
-            &root_config.ignore_patterns,
-            // Without a config file there are no patterns and the root is never consulted,
-            // so the CWD fallback is an arbitrary placeholder.
-            root_config.dir().unwrap_or(&self.cwd),
-            nested_ignore_patterns,
-        );
+        let mut files_to_lint = paths;
+        if !ignore_options.no_ignore.config {
+            let ignore_matcher = LintIgnoreMatcher::new(
+                &root_config.ignore_patterns,
+                // Without a config file there are no patterns and the root is never consulted,
+                // so the CWD fallback is an arbitrary placeholder.
+                root_config.dir().unwrap_or(&self.cwd),
+                nested_ignore_patterns,
+            );
 
-        let files_to_lint = paths
-            .into_iter()
-            .filter(|path| !ignore_matcher.should_ignore(Path::new(path)))
-            .collect::<Vec<Arc<OsStr>>>();
+            files_to_lint.retain(|path| !ignore_matcher.should_ignore(Path::new(path)));
+        }
 
         if debug_files && !misc_options.print_config {
             return crate::mode::run_debug_files(

@@ -1,7 +1,7 @@
 // Derived from ohos-rs/oxc 230deff13c3d0baddb9560ba895ee2b6a3fc4b7e (MIT).
 // Copyright (c) Oxc project contributors.
 
-use std::{cell::RefCell, rc::Rc};
+use std::{cell::RefCell, fmt::Write, rc::Rc};
 
 use oxc_str::CompactStr;
 
@@ -18,7 +18,7 @@ use crate::output_formatter::InternalFormatter;
 
 #[derive(Debug, Default)]
 pub struct JsonOutputFormatter {
-    reporter: JsonReporterWrapper,
+    reporter: JsonReporter,
 }
 
 impl InternalFormatter for JsonOutputFormatter {
@@ -75,26 +75,37 @@ impl InternalFormatter for JsonOutputFormatter {
     }
 
     fn lint_command_info(&self, lint_command_info: &super::LintCommandInfo) -> Option<String> {
-        let diagnostics = self.reporter.0.borrow_mut().render();
+        let mut output = String::from(r#"{ "diagnostics": ["#);
+        let handler = JSONReportHandler::new();
+        for (index, diagnostic) in self.reporter.0.take().into_iter().enumerate() {
+            if index != 0 {
+                output.push_str(",\n");
+            }
+            handler
+                .render_report(&mut output, diagnostic.as_ref())
+                .unwrap();
+        }
         let number_of_rules = lint_command_info
             .number_of_rules
             .map_or("null".to_string(), |x| x.to_string());
         let start_time = lint_command_info.start_time.as_secs_f64();
 
-        Some(format!(
-            r#"{{ "diagnostics": {},
+        write!(
+            output,
+            r#"],
               "number_of_files": {},
               "number_of_rules": {},
               "threads_count": {},
               "start_time": {}
             }}
             "#,
-            diagnostics,
             lint_command_info.number_of_files,
             number_of_rules,
             lint_command_info.threads_count,
             start_time,
-        ))
+        )
+        .unwrap();
+        Some(output)
     }
 
     fn get_diagnostic_reporter(&self) -> Box<dyn DiagnosticReporter> {
@@ -102,55 +113,20 @@ impl InternalFormatter for JsonOutputFormatter {
     }
 }
 
-/// Renders reports as a JSON array of objects.
-///
-/// Note that, due to syntactic restrictions of JSON arrays, this reporter waits until all
-/// diagnostics have been reported before writing them to the output stream.
-#[derive(Default, Debug)]
-struct JsonReporter {
-    diagnostics: Vec<Error>,
-}
-
 #[derive(Clone, Debug, Default)]
-pub struct JsonReporterWrapper(Rc<RefCell<JsonReporter>>);
-
-impl DiagnosticReporter for JsonReporterWrapper {
-    fn finish(&mut self, _result: &DiagnosticResult) -> Option<String> {
-        None
-    }
-
-    fn render_error(&mut self, error: Error) -> Option<String> {
-        self.0.borrow_mut().render_error(error)
-    }
-}
+struct JsonReporter(Rc<RefCell<Vec<Error>>>);
 
 impl DiagnosticReporter for JsonReporter {
+    fn supports_minified_file_fallback(&self) -> bool {
+        false
+    }
+
     fn finish(&mut self, _: &DiagnosticResult) -> Option<String> {
         None
     }
 
     fn render_error(&mut self, error: Error) -> Option<String> {
-        self.diagnostics.push(error);
+        self.0.borrow_mut().push(error);
         None
     }
-}
-
-impl JsonReporter {
-    pub(super) fn render(&mut self) -> String {
-        format_json(&mut self.diagnostics)
-    }
-}
-
-/// <https://github.com/fregante/eslint-formatters/tree/ae1fd9748596447d1fd09625c33d9e7ba9a3d06d/packages/eslint-formatter-json>
-fn format_json(diagnostics: &mut Vec<Error>) -> String {
-    let handler = JSONReportHandler::new();
-    let mut output = String::from("[");
-    for (index, error) in diagnostics.drain(..).enumerate() {
-        if index > 0 {
-            output.push_str(",\n");
-        }
-        handler.render_report(&mut output, error.as_ref()).unwrap();
-    }
-    output.push(']');
-    output
 }

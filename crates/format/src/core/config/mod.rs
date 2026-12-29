@@ -164,7 +164,7 @@ impl ConfigLoader {
 
         let Some(config_file) = self
             .discovery
-            .find_unique_config_by_readdir(dir)
+            .find_unique_config(dir)
             .map_err(|e| Into::<oxc_diagnostics::OxcDiagnostic>::into(e).to_string())?
         else {
             return Ok(None);
@@ -255,9 +255,7 @@ fn into_outcome(
     strategy: FormatStrategy,
 ) -> ResolveOutcome {
     #[cfg(feature = "napi")]
-    if let FormatStrategy::Prettier(language) = &strategy
-        && let Some(plugin) = language.missing_plugin(&config)
-    {
+    if let Some(plugin) = strategy.missing_plugin(&config) {
         return ResolveOutcome::MissingPlugin(plugin);
     }
     ResolveOutcome::Format(FormatPlan {
@@ -538,9 +536,7 @@ impl ConfigResolver {
             .ok_or_else(|| format!("Unsupported file type: {}", path.display()))?;
         let (format_config, validated) = self.resolve_options(path)?;
         #[cfg(feature = "napi")]
-        if let FormatStrategy::Prettier(language) = &strategy
-            && let Some(plugin) = language.missing_plugin(&format_config)
-        {
+        if let Some(plugin) = strategy.missing_plugin(&format_config) {
             return Err(format!(
                 "Enable `{plugin}` in formatter options to format {}",
                 path.display()
@@ -562,9 +558,7 @@ impl ConfigResolver {
         let native = self.resolve_legacy_strategy(path, strategy)?;
         let (format_config, validated) = self.resolve_options(path)?;
         #[cfg(feature = "napi")]
-        if let FormatStrategy::Prettier(language) = &native
-            && let Some(plugin) = language.missing_plugin(&format_config)
-        {
+        if let Some(plugin) = native.missing_plugin(&format_config) {
             return Err(format!(
                 "Enable `{plugin}` in formatter options to format {}",
                 path.display()

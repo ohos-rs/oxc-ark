@@ -3,3 +3,7 @@ rustflags = ["-C", "target-feature=+crt-static"]
 
 [target.i686-pc-windows-msvc]
 rustflags = ["-C", "target-feature=+crt-static"]
+
+[target.wasm32-wasip1-threads]
+# napi-rs enables its multi-threaded Tokio runtime on WASI with this cfg.
+rustflags = ["--cfg", "tokio_unstable"]

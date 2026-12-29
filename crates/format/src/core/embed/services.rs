@@ -1,5 +1,5 @@
 //! Root `SessionServices` assembly: [`for_root`] builds the build's default service set,
-//! installed by every session-taking root (JS / CSS / Markdown / HTML / Svelte-Astro script).
+//! installed by every session-taking root (JS / CSS / Markdown / HTML / Svelte script).
 //! One name, one definition per build; the napi one additionally takes the `ExternalServices` transport.
 //!
 //! "Which languages may dispatch at all from this host" is the host crate's own gate
@@ -17,7 +17,7 @@ use tracing::debug_span;
 #[cfg(feature = "napi")]
 use crate::core::ExternalServices;
 
-use super::dispatcher::ResolvedDispatchConfig;
+use super::dispatcher::{ResolvedDispatchConfig, build_dispatcher};
 
 /// The pure Rust session services: the fallback-less registry dispatcher plus the native-fence
 /// string embedder. Also used as the fallback for napi sessions that have no JS transport
@@ -25,18 +25,20 @@ use super::dispatcher::ResolvedDispatchConfig;
 pub fn native(dispatch_config: &Arc<ResolvedDispatchConfig>) -> SessionServices {
     // A fence dispatcher and this root's dispatcher are the same fallback-less registry,
     // so the root's doubles as the fence adapter's.
-    let dispatcher = dispatch_config.root_dispatcher(None);
-    let string_embedder = dispatcher.as_ref().map(|dispatcher| {
+    let dispatcher = build_dispatcher(Arc::clone(dispatch_config), None);
+    let embedded = dispatch_config.is_embedded_formatting_enabled();
+    let string_embedder = embedded.then(|| {
         super::jsdoc_fence::build_string_embedder(
-            Arc::clone(dispatcher),
+            Arc::clone(&dispatcher),
             Arc::clone(dispatch_config),
             None,
         )
     });
     SessionServices {
-        dispatcher,
+        dispatcher: Some(dispatcher),
         string_embedder,
         tailwind_sorter: None,
+        embedded_languages_off: !embedded,
     }
 }
 
@@ -84,8 +86,7 @@ pub fn for_root(
     dispatch_config: &Arc<ResolvedDispatchConfig>,
 ) -> SessionServices {
     let needs_embedded = dispatch_config.is_embedded_formatting_enabled();
-    // Built only when the off-gate passes;
-    // `root_dispatcher` re-checks the same predicate, so an off run allocates neither fallback nor dispatcher.
+    // Built only when the off-gate passes: an off run's dispatcher, which formats no embedded part, takes no fallback.
     let fallback = needs_embedded.then(|| {
         super::prettier_doc::build_prettier_fallback(
             Arc::clone(dispatch_config),
@@ -118,8 +119,9 @@ pub fn for_root(
     });
 
     SessionServices {
-        dispatcher: dispatch_config.root_dispatcher(fallback),
+        dispatcher: Some(build_dispatcher(Arc::clone(dispatch_config), fallback)),
         string_embedder,
         tailwind_sorter: sorter,
+        embedded_languages_off: !needs_embedded,
     }
 }

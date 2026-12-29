@@ -62,9 +62,7 @@ pub fn build_string_embedder(
         };
         let parser_name = prettier_language.parser();
         debug_span!("oxfmt::external::format_embedded", parser = parser_name).in_scope(|| {
-            let Some(mut options) = dispatch_config.prettier_options_for(prettier_language) else {
-                return Err(format!("No plugin enabled for parser: {parser_name}"));
-            };
+            let mut options = dispatch_config.prettier_options_for(prettier_language);
             // The same effective width the native branch prints at
             inject_print_width(&mut options, print_width);
             (format_embedded)(options, code)

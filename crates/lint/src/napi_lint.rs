@@ -1,5 +1,3 @@
-#[cfg(all(target_pointer_width = "64", target_endian = "little"))]
-use std::sync::atomic::Ordering;
 use std::{
     ffi::OsString,
     future::Future,
@@ -8,17 +6,17 @@ use std::{
 
 use napi::{
     Status,
-    bindgen_prelude::{FnArgs, Promise, Uint8Array},
+    bindgen_prelude::{FnArgs, Promise},
     threadsafe_function::{ThreadsafeFunction, ThreadsafeFunctionCallMode},
 };
 use oxc_allocator::Allocator;
-#[cfg(all(target_pointer_width = "64", target_endian = "little"))]
-use oxc_allocator::free_fixed_size_allocator;
 use oxc_linter::{
     ExternalLinter, ExternalLinterCreateWorkspaceCb, ExternalLinterDestroyWorkspaceCb,
     ExternalLinterLintFileCb, ExternalLinterLoadPluginCb, ExternalLinterSetupRuleConfigsCb,
     LintFileFailure, LintFileOutput, LoadPluginResult,
 };
+#[cfg(all(target_pointer_width = "64", target_endian = "little"))]
+use oxc_napi::raw_transfer::RawTransferBuffer;
 use serde::Deserialize;
 
 use oxlint::cli::init_tracing;
@@ -29,10 +27,10 @@ use crate::{
     run_lint_command, run_lsp_server,
 };
 
-#[cfg(all(target_pointer_width = "64", target_endian = "little"))]
-const BLOCK_ALIGN: usize = 4_294_967_296;
-#[cfg(all(target_pointer_width = "64", target_endian = "little"))]
-const BUFFER_SIZE: usize = 2_147_483_576;
+// JS plugins require 64-bit little-endian hosts. Keep the callback type
+// consistent with the JS API on targets that never call it.
+#[cfg(not(all(target_pointer_width = "64", target_endian = "little")))]
+type RawTransferBuffer = napi::bindgen_prelude::ArrayBuffer<'static>;
 
 pub(crate) fn block_on_napi<F: Future>(future: F) -> F::Output {
     if let Ok(handle) = tokio::runtime::Handle::try_current() {
@@ -62,7 +60,7 @@ pub type JsLintFileCb = ThreadsafeFunction<
     FnArgs<(
         String,
         u32,
-        Option<Uint8Array>,
+        Option<RawTransferBuffer>,
         Vec<u32>,
         Vec<u32>,
         String,
@@ -74,7 +72,7 @@ pub type JsLintFileCb = ThreadsafeFunction<
     FnArgs<(
         String,
         u32,
-        Option<Uint8Array>,
+        Option<RawTransferBuffer>,
         Vec<u32>,
         Vec<u32>,
         String,
@@ -286,38 +284,20 @@ fn wrap_lint_file(cb: JsLintFileCb) -> ExternalLinterLintFileCb {
 }
 
 #[cfg(all(target_pointer_width = "64", target_endian = "little"))]
-unsafe fn get_buffer(allocator: &Allocator) -> (u32, Option<Uint8Array>) {
-    // SAFETY: Caller guarantees the allocator was created by `FixedSizeAllocator`.
-    let metadata_ptr = unsafe { allocator.fixed_size_metadata_ptr() };
-    // SAFETY: Fixed-size allocators store valid metadata at this pointer.
-    let metadata = unsafe { metadata_ptr.as_ref() };
-    let buffer_id = metadata.id;
-
-    if metadata.is_double_owned.swap(true, Ordering::SeqCst) {
-        return (buffer_id, None);
+unsafe fn get_buffer(allocator: &Allocator) -> (u32, Option<RawTransferBuffer>) {
+    // SAFETY: Oxlint allocates external-plugin ASTs in fixed-size blocks.
+    // JS receives a read-only view. RawTransferBuffer manages its second
+    // ownership until the ArrayBuffer is collected.
+    unsafe {
+        (
+            allocator.fixed_size_id(),
+            RawTransferBuffer::acquire(allocator),
+        )
     }
-
-    // SAFETY: Fixed-size allocator chunks are aligned to `BLOCK_ALIGN`, and the
-    // transfer buffer lives at the start of that chunk.
-    let chunk_ptr = unsafe {
-        let ptr = metadata_ptr.cast::<u8>();
-        let offset = ptr.addr().get() % BLOCK_ALIGN;
-        ptr.sub(offset)
-    };
-
-    // SAFETY: The JS side keeps an immutable view over the transfer buffer. The
-    // finalizer releases the Rust allocator chunk once both runtimes have dropped it.
-    let buffer = unsafe {
-        Uint8Array::with_external_data(chunk_ptr.as_ptr(), BUFFER_SIZE, move |_ptr, _len| {
-            free_fixed_size_allocator(metadata_ptr);
-        })
-    };
-
-    (buffer_id, Some(buffer))
 }
 
 #[cfg(not(all(target_pointer_width = "64", target_endian = "little")))]
-unsafe fn get_buffer(_allocator: &Allocator) -> (u32, Option<Uint8Array>) {
+unsafe fn get_buffer(_allocator: &Allocator) -> (u32, Option<RawTransferBuffer>) {
     (0, None)
 }
 

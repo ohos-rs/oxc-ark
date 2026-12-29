@@ -214,54 +214,44 @@ fn build_value_from_format_args(args: &crate::FormatArgs) -> Value {
     if let Some(v) = &args.indent_width {
         m.insert("tabWidth".into(), Value::from(v.value()));
     }
-    if let Some(v) = &args.line_ending {
-        m.insert(
-            "endOfLine".into(),
-            Value::String(format!("{:?}", v).to_lowercase()),
-        );
+    if let Some(v) = args.line_ending {
+        m.insert("endOfLine".into(), serde_json::json!(v));
     }
     if let Some(v) = &args.line_width {
         m.insert("printWidth".into(), Value::from(v.value()));
     }
     if let Some(v) = &args.quote_style {
-        m.insert("singleQuote".into(), Value::Bool(!v.is_double()));
+        m.insert(
+            "singleQuote".into(),
+            Value::Bool(matches!(v, oxc_formatter::QuoteStyle::Single)),
+        );
     }
     if let Some(v) = &args.jsx_quote_style {
-        m.insert("jsxSingleQuote".into(), Value::Bool(!v.is_double()));
-    }
-    if let Some(v) = &args.trailing_commas {
         m.insert(
-            "trailingComma".into(),
-            Value::String(format!("{:?}", v).to_lowercase()),
+            "jsxSingleQuote".into(),
+            Value::Bool(matches!(v, oxc_formatter::QuoteStyle::Single)),
         );
     }
-    if let Some(v) = &args.semicolons {
-        m.insert("semi".into(), Value::Bool(v.is_always()));
+    if let Some(v) = args.trailing_commas {
+        m.insert("trailingComma".into(), serde_json::json!(v));
     }
-    if let Some(v) = &args.arrow_parentheses {
-        m.insert(
-            "arrowParens".into(),
-            Value::String(if v.is_always() { "always" } else { "avoid" }.to_string()),
-        );
+    if let Some(v) = args.semicolons {
+        m.insert("semi".into(), Value::Bool(v));
+    }
+    if let Some(v) = args.arrow_parentheses {
+        m.insert("arrowParens".into(), serde_json::json!(v));
     }
     if let Some(v) = &args.bracket_spacing {
         m.insert("bracketSpacing".into(), Value::Bool(v.value()));
     }
-    if let Some(v) = &args.bracket_same_line {
-        m.insert("bracketSameLine".into(), Value::Bool(v.value()));
+    if let Some(v) = args.bracket_same_line {
+        m.insert("bracketSameLine".into(), Value::Bool(v));
     }
-    if let Some(v) = &args.attribute_position {
-        m.insert(
-            "singleAttributePerLine".into(),
-            Value::Bool(matches!(v, oxc_formatter::AttributePosition::Multiline)),
-        );
+    if let Some(v) = args.attribute_position {
+        m.insert("singleAttributePerLine".into(), Value::Bool(v));
     }
-    if let Some(v) = &args.expand {
-        let s = match v {
-            oxc_formatter::Expand::Auto => "preserve",
-            _ => "collapse",
-        };
-        m.insert("objectWrap".into(), Value::String(s.to_string()));
+    if let Some(v) = args.expand {
+        m.insert("objectWrap".into(), serde_json::json!(v));
     }
     if let Some(v) = &args.embedded_language_formatting {
         m.insert(
@@ -270,10 +260,7 @@ fn build_value_from_format_args(args: &crate::FormatArgs) -> Value {
         );
     }
     if let Some(v) = args.experimental_operator_position {
-        m.insert(
-            "experimentalOperatorPosition".into(),
-            Value::String(format!("{v:?}").to_lowercase()),
-        );
+        m.insert("experimentalOperatorPosition".into(), serde_json::json!(v));
     }
     if let Some(v) = args.experimental_ternaries {
         m.insert("experimentalTernaries".into(), Value::Bool(v));

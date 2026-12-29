@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
 use ignore::gitignore::Gitignore;
-use oxc_data_structures::rope::Rope;
+use oxc_language_server::LineIndex;
 use rustc_hash::{FxHashMap, FxHashSet};
 use tower_lsp_server::gen_lsp_types::{
     CodeActionTriggerKind, DiagnosticOptions, DiagnosticProvider,
@@ -910,10 +910,8 @@ impl ServerLinter {
             &read_to_string(path).map_err(|e| format!("Failed to read file: {e}"))?
         };
 
-        let rope = &Rope::from_str(source_text);
-
-        let mut fs = LspFileSystem::default();
-        fs.add_file(path.to_path_buf(), Arc::from(source_text));
+        let line_index = LineIndex::new(source_text);
+        let fs = LspFileSystem::new(path, source_text);
 
         let mut messages: Vec<DiagnosticReport> =
             match self.runner.run_source(&[Arc::from(path.as_os_str())], &fs) {
@@ -923,7 +921,7 @@ impl ServerLinter {
                         message_to_lsp_diagnostic(
                             message,
                             uri,
-                            source_text,
+                            &line_index,
                             self.rules_customization.as_ref(),
                         )
                     })
@@ -936,7 +934,7 @@ impl ServerLinter {
             };
 
         messages.append(&mut generate_inverted_diagnostics(&messages, uri));
-        messages.extend(self.lint_arkts_path(path, source_text, rope)?);
+        messages.extend(self.lint_arkts_path(path, source_text, &line_index)?);
 
         // Add unused directives if configured
         if let Some(severity) = self.unused_directives_severity
@@ -945,7 +943,7 @@ impl ServerLinter {
             messages.extend(create_unused_directives_report(
                 &directives,
                 severity,
-                source_text,
+                &line_index,
             ));
         }
 
@@ -960,7 +958,7 @@ impl ServerLinter {
         &self,
         path: &Path,
         source_text: &str,
-        rope: &Rope,
+        line_index: &LineIndex<'_>,
     ) -> Result<Vec<DiagnosticReport>, String> {
         if self.arkts_config.is_empty()
             || path.extension().and_then(std::ffi::OsStr::to_str) != Some("ets")
@@ -978,7 +976,7 @@ impl ServerLinter {
 
         Ok(diagnostics
             .into_iter()
-            .map(|diagnostic| arkts_diagnostic_to_lsp(diagnostic, source_text, rope))
+            .map(|diagnostic| arkts_diagnostic_to_lsp(diagnostic, line_index))
             .collect())
     }
 
@@ -1007,12 +1005,11 @@ impl ServerLinter {
 
 fn arkts_diagnostic_to_lsp(
     diagnostic: arkts::StandaloneDiagnostic,
-    source_text: &str,
-    _rope: &Rope,
+    line_index: &LineIndex<'_>,
 ) -> DiagnosticReport {
     let range = Range::new(
-        oxc_language_server::offset_to_position(source_text, diagnostic.start),
-        oxc_language_server::offset_to_position(source_text, diagnostic.end),
+        line_index.position(diagnostic.start),
+        line_index.position(diagnostic.end),
     );
     let severity = match diagnostic.severity {
         arkts::StandaloneSeverity::Warn => DiagnosticSeverity::Warning,

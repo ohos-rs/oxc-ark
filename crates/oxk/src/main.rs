@@ -1,3 +1,7 @@
+use ::format::core::oxfmtrc::{
+    ArrowParensConfig, EndOfLineConfig, ObjectWrapConfig, OperatorPositionConfig,
+    TrailingCommaConfig,
+};
 use owo_colors::OwoColorize;
 use std::{ffi::OsStr, ffi::OsString};
 
@@ -20,18 +24,18 @@ pub(crate) struct FormatArgs {
     // FormatOptions fields (excluding quote_properties)
     pub indent_style: Option<oxc_formatter_core::IndentStyle>,
     pub indent_width: Option<oxc_formatter_core::IndentWidth>,
-    pub line_ending: Option<oxc_formatter_core::LineEnding>,
+    pub line_ending: Option<EndOfLineConfig>,
     pub line_width: Option<oxc_formatter_core::LineWidth>,
     pub quote_style: Option<oxc_formatter::QuoteStyle>,
     pub jsx_quote_style: Option<oxc_formatter::QuoteStyle>,
-    pub trailing_commas: Option<oxc_formatter::TrailingCommas>,
-    pub semicolons: Option<oxc_formatter::Semicolons>,
-    pub arrow_parentheses: Option<oxc_formatter::ArrowParentheses>,
+    pub trailing_commas: Option<TrailingCommaConfig>,
+    pub semicolons: Option<bool>,
+    pub arrow_parentheses: Option<ArrowParensConfig>,
     pub bracket_spacing: Option<oxc_formatter::BracketSpacing>,
-    pub bracket_same_line: Option<oxc_formatter::BracketSameLine>,
-    pub attribute_position: Option<oxc_formatter::AttributePosition>,
-    pub expand: Option<oxc_formatter::Expand>,
-    pub experimental_operator_position: Option<oxc_formatter::OperatorPosition>,
+    pub bracket_same_line: Option<bool>,
+    pub attribute_position: Option<bool>,
+    pub expand: Option<ObjectWrapConfig>,
+    pub experimental_operator_position: Option<OperatorPositionConfig>,
     pub experimental_ternaries: Option<bool>,
     pub embedded_language_formatting: Option<String>,
     pub experimental_sort_imports: Option<serde_json::Value>,

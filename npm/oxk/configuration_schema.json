@@ -487,6 +487,24 @@
         "jest/padding-around-after-all-blocks": {
           "$ref": "#/definitions/DummyRule"
         },
+        "jest/padding-around-after-each-blocks": {
+          "$ref": "#/definitions/DummyRule"
+        },
+        "jest/padding-around-all": {
+          "$ref": "#/definitions/DummyRule"
+        },
+        "jest/padding-around-before-all-blocks": {
+          "$ref": "#/definitions/DummyRule"
+        },
+        "jest/padding-around-before-each-blocks": {
+          "$ref": "#/definitions/DummyRule"
+        },
+        "jest/padding-around-describe-blocks": {
+          "$ref": "#/definitions/DummyRule"
+        },
+        "jest/padding-around-expect-groups": {
+          "$ref": "#/definitions/DummyRule"
+        },
         "jest/padding-around-test-blocks": {
           "$ref": "#/definitions/DummyRule"
         },
@@ -595,10 +613,19 @@
         "jsdoc/implements-on-classes": {
           "$ref": "#/definitions/DummyRule"
         },
+        "jsdoc/no-bad-blocks": {
+          "$ref": "#/definitions/DummyRule"
+        },
         "jsdoc/no-blank-blocks": {
           "$ref": "#/definitions/DummyRule"
         },
         "jsdoc/no-defaults": {
+          "$ref": "#/definitions/DummyRule"
+        },
+        "jsdoc/require-asterisk-prefix": {
+          "$ref": "#/definitions/DummyRule"
+        },
+        "jsdoc/require-hyphen-before-param-description": {
           "$ref": "#/definitions/DummyRule"
         },
         "jsdoc/require-param": {
@@ -632,6 +659,9 @@
           "$ref": "#/definitions/DummyRule"
         },
         "jsdoc/require-returns-type": {
+          "$ref": "#/definitions/DummyRule"
+        },
+        "jsdoc/require-template-description": {
           "$ref": "#/definitions/DummyRule"
         },
         "jsdoc/require-throws-description": {
@@ -1918,6 +1948,9 @@
         "typescript/no-unsafe-call": {
           "$ref": "#/definitions/DummyRule"
         },
+        "typescript/no-unsafe-class-instance-assignment": {
+          "$ref": "#/definitions/DummyRule"
+        },
         "typescript/no-unsafe-declaration-merging": {
           "$ref": "#/definitions/DummyRule"
         },
@@ -2573,6 +2606,24 @@
           "$ref": "#/definitions/DummyRule"
         },
         "vitest/padding-around-after-all-blocks": {
+          "$ref": "#/definitions/DummyRule"
+        },
+        "vitest/padding-around-after-each-blocks": {
+          "$ref": "#/definitions/DummyRule"
+        },
+        "vitest/padding-around-all": {
+          "$ref": "#/definitions/DummyRule"
+        },
+        "vitest/padding-around-before-all-blocks": {
+          "$ref": "#/definitions/DummyRule"
+        },
+        "vitest/padding-around-before-each-blocks": {
+          "$ref": "#/definitions/DummyRule"
+        },
+        "vitest/padding-around-describe-blocks": {
+          "$ref": "#/definitions/DummyRule"
+        },
+        "vitest/padding-around-expect-groups": {
           "$ref": "#/definitions/DummyRule"
         },
         "vitest/padding-around-test-blocks": {

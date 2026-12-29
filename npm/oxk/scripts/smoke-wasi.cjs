@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-process.env.NAPI_RS_FORCE_WASI ||= '1'
+process.env.NAPI_RS_FORCE_WASI = 'error'
 
 const { readFileSync } = require('node:fs')
 const { join } = require('node:path')
@@ -37,6 +37,18 @@ async function main() {
   }
   if (parsed.program.type !== 'Program') {
     throw new Error(`WASI parse returned unexpected program type: ${parsed.program.type}`)
+  }
+
+  const arkui = await oxk.parse('demo.ets', "@Component struct Demo { build() { Text('hi') } }")
+  if (arkui.errors.length || arkui.program.body.length !== 1) {
+    throw new Error('WASI failed to parse an ArkUI component with the default .ets grammar')
+  }
+
+  const source = "let character:char=c'a';"
+  const inferred = await oxk.parse('static.ets', source)
+  const explicit = await oxk.format('static.ets', source, { lang: 'ets-static' })
+  if (!inferred.errors.length || explicit.errors.length || !explicit.code.includes("let character: char = c'a';")) {
+    throw new Error('WASI must enable static ETS syntax only with an explicit language')
   }
 
   const formatted = await oxk.format(

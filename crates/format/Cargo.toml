@@ -52,14 +52,10 @@ version = "1.0"
 workspace = true
 optional = true
 
-[dependencies.napi-derive]
-workspace = true
-optional = true
-
 [features]
 default = []
 detect_code_removal = ["oxc_formatter/detect_code_removal"]
-napi = ["dep:napi", "dep:napi-derive"]
+napi = ["dep:napi"]
 sort-package-json = []
 
 [dev-dependencies]

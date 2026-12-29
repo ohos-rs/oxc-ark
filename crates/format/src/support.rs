@@ -291,11 +291,7 @@ pub fn should_ignore_file(path: &Path) -> bool {
 
     // Check if JSON/JSON5/JSONC file should be ignored
     let extension = path.extension().and_then(|ext| ext.to_str());
-    if should_ignore_json_file(file_name, extension) {
-        return true;
-    }
-
-    false
+    should_ignore_json_file(file_name, extension)
 }
 
 /// Returns JSON type for JSON/JSON5/JSONC files.

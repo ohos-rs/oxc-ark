@@ -1,7 +1,7 @@
 // Derived from ohos-rs/oxc 230deff13c3d0baddb9560ba895ee2b6a3fc4b7e (MIT).
 // Copyright (c) Oxc project contributors.
 
-use std::borrow::Cow;
+use std::{borrow::Cow, fmt::Write};
 
 use oxc_diagnostics::{
     Error, Severity,
@@ -9,11 +9,36 @@ use oxc_diagnostics::{
 };
 
 use crate::output_formatter::InternalFormatter;
+use oxc_linter::table::RuleTable;
+use rustc_hash::FxHashSet;
 
 #[derive(Debug, Default)]
 pub struct AgentOutputFormatter;
 
 impl InternalFormatter for AgentOutputFormatter {
+    fn all_rules(&self, enabled_rules: FxHashSet<(&str, &str)>) -> Option<String> {
+        let table = RuleTable::default();
+        let total = table.total;
+        let enabled_count = enabled_rules.len();
+
+        let mut output = String::new();
+        let _ = writeln!(output, "## Rules ({total} total, {enabled_count} enabled)");
+
+        for section in &table.sections {
+            let _ = writeln!(output, "## {}", section.category);
+            for row in &section.rows {
+                let enabled = if enabled_rules.contains(&(row.plugin.as_str(), row.name)) {
+                    "✅"
+                } else {
+                    ""
+                };
+                let _ = writeln!(output, "{enabled} {} {}", row.plugin, row.name);
+            }
+        }
+
+        Some(output)
+    }
+
     fn get_diagnostic_reporter(&self) -> Box<dyn DiagnosticReporter> {
         Box::new(AgentReporter)
     }
@@ -33,18 +58,24 @@ impl DiagnosticReporter for AgentReporter {
     }
 
     fn render_error(&mut self, error: Error) -> Option<String> {
-        Some(format_agent(&error))
+        Some(format_agent(&error, Info::new(&error)))
+    }
+
+    fn render_errors(&mut self, errors: Vec<Error>, emit: &mut dyn FnMut(&str)) {
+        for (error, info) in errors.iter().zip(Info::from_diagnostics(&errors)) {
+            emit(&format_agent(error, info));
+        }
     }
 }
 
-fn format_agent(diagnostic: &Error) -> String {
+fn format_agent(diagnostic: &Error, info: Info) -> String {
     let Info {
         start,
         filename,
         message: info_message,
         rule_id,
         ..
-    } = Info::new(diagnostic);
+    } = info;
     let filename = if filename.is_empty() {
         diagnostic
             .source_code()

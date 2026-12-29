@@ -2,7 +2,7 @@
 // Copyright (c) Oxc project contributors.
 
 use oxc_formatter_core::{CoreFormatOptions, FormatOptions};
-use oxc_formatter_markdown::{MarkdownFormatOptions, ProseWrap, SingleQuote};
+use oxc_formatter_markdown::{MarkdownFormatOptions, ProseWrap, QuoteStyle};
 
 use super::super::oxfmtrc::{FormatConfig, ProseWrapConfig};
 
@@ -30,7 +30,11 @@ pub fn to_oxc_formatter_markdown(
     }
     // [Prettier] singleQuote: boolean
     if let Some(single_quote) = config.single_quote {
-        options.single_quote = SingleQuote::from(single_quote);
+        options.quote_style = if single_quote {
+            QuoteStyle::Single
+        } else {
+            QuoteStyle::Double
+        };
     }
 
     options
