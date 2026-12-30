@@ -1,3 +1,5 @@
+# Keep N-API output consistent with npm/oxk's lint and formatting exclusions.
+exclude: '^npm/oxk/(index\.js|index\.d\.ts|oxk\.wasi-browser\.js)$'
 repos:
   - repo: local
     hooks:

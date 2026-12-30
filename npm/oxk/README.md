@@ -55,11 +55,23 @@ the JavaScript runtime and `oxlint.config.ts` are npm-only.
 
 ## ArkTS Rules
 
-ArkTS migration rules are built in as the virtual `arkts` plugin. See
-[Built-in Lint](../../crates/lint/README.md) for the rule list, configuration
-examples, `arkts/system-api-version`, and the SDK sync workflow.
+The built-in `arkts` plugin provides migration rules. Enable each rule you
+want to run. See [Built-in Lint](https://github.com/ohos-rs/oxc-ark/blob/main/crates/lint/README.md)
+for the rule list, configuration examples, `arkts/system-api-version`, and the
+SDK sync workflow.
 
-Example:
+To report uses of `Symbol` and `symbol`, add this configuration to `.oxlintrc.json`.
+
+```json
+{
+  "plugins": ["arkts"],
+  "rules": {
+    "arkts/no-symbol": "error"
+  }
+}
+```
+
+The following file triggers two `arkts/no-symbol` errors.
 
 ```ts
 // index.ets
